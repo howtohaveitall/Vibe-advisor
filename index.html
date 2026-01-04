@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sovereign Sanctuary OS</title>
+    <style>
+        :root {
+            --amber-glow: #ffbf00;
+            --deep-wood: #0a0805;
+            --parchment: #f4ece1;
+            --soft-gold: #d4a017;
+        }
+        body {
+            font-family: 'Constantia', 'Georgia', serif;
+            background-color: var(--deep-wood);
+            color: var(--parchment);
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 500px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 40px;
+            border-radius: 4px;
+            border: 1px solid rgba(212, 160, 23, 0.2);
+            box-shadow: 0 20px 50px rgba(0,0,0,1);
+        }
+        h1 { color: var(--amber-glow); text-align: center; font-variant: small-caps; letter-spacing: 5px; margin-bottom: 5px; }
+        .status-bar { font-size: 0.8em; text-align: center; margin-bottom: 20px; color: var(--soft-gold); letter-spacing: 1px; text-transform: uppercase; border-bottom: 1px solid rgba(212, 160, 23, 0.1); padding-bottom: 15px;}
+        .loading { text-align: center; color: var(--amber-glow); font-style: italic; margin: 20px 0; }
+        #result {
+            margin-top: 10px;
+            padding: 25px;
+            background: rgba(255, 255, 255, 0.03);
+            border-top: 1px solid var(--amber-glow);
+            animation: fadeIn 1s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .vibe-title { font-size: 1.4em; color: var(--amber-glow); font-variant: small-caps; margin-bottom: 20px; text-align: center; border-bottom: 1px solid rgba(255,191,0,0.2); padding-bottom: 10px; }
+        .shutdown { color: #ff6b6b; border: 1px solid #ff6b6b; padding: 12px; margin-top: 20px; text-align: center; font-size: 0.9em; letter-spacing: 1px; }
+        .settings-link { font-size: 0.7em; color: var(--soft-gold); text-decoration: underline; cursor: pointer; display: block; text-align: center; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Sanctuary OS</h1>
+    <div id="status" class="status-bar">Syncing...</div>
+    
+    <div id="loader" class="loading">Consulting the atmosphere...</div>
+
+    <div id="result" style="display:none;">
+        <div class="vibe-title" id="res-header"></div>
+        <p><strong>Atmospheric Condition:</strong> <span id="res-desc"></span></p>
+        <p><strong>Lighting Intensity:</strong> <span id="res-light"></span></p>
+        <p><strong>Current Soundscape:</strong> <span id="res-sound"></span></p>
+        <p><strong>Primary Vocation:</strong> <span id="res-activity"></span></p>
+        <div id="res-shutdown" class="shutdown" style="display:none;">SHUTDOWN PROTOCOL ACTIVE: NO WORK AFTER SUNSET</div>
+    </div>
+
+    <span class="settings-link" onclick="updateLocation()">Update Location Coordinates</span>
+</div>
+
+<script>
+    // --- SETTINGS (Change these to your Latitude/Longitude) ---
+    let lat = localStorage.getItem('lat') || 40.34; 
+    let lon = localStorage.getItem('lon') || -76.41;
+
+    const now = new Date();
+    const hour = now.getHours();
+    const month = now.getMonth();
+    const dayOfWeek = now.getDay();
+    const holidays = ["0-1", "0-19", "1-16", "4-25", "6-3", "6-4", "8-7", "10-11", "10-26", "11-25"];
+
+    async function init() {
+        document.getElementById('status').innerText = `${now.toLocaleString('default', { month: 'long', day: 'numeric' })} | ${now.getHours()}:${now.getMinutes() < 10 ? '0' : ''}${now.getMinutes()}`;
+        
+        try {
+            const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`);
+            const data = await response.json();
+            const weatherCode = data.current_weather.weathercode;
+            const liveTemp = data.current_weather.temperature;
+            processVibe(weatherCode, liveTemp);
+        } catch (error) {
+            document.getElementById('loader').innerText = "Connection failed. Please check coordinates.";
+        }
+    }
+
+    function processVibe(code, tempCelsius) {
+        // Convert C to F for your scale
+        const temp = (tempCelsius * 9/5) + 32;
+        let isHoliday = holidays.includes(`${month}-${now.getDate()}`);
+        let isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+        let isWorkday = (!isHoliday && !isWeekend);
+
+        // 1. Map Season
+        let season = '';
+        if (month <= 1) season = 'Winter';
+        else if (month <= 4) season = (month === 2 && temp < 45) ? 'Winter' : 'Spring'; // March Cusp
+        else if (month <= 6) season = (month === 4 && temp < 65) ? 'Spring' : 'Summer'; // May Cusp
+        else if (month <= 9) season = (month === 7 && temp > 75) ? 'Summer' : 'Fall';   // August Cusp
+        else if (month === 10) season = (temp < 40) ? 'Xmas' : 'Fall';                 // November Cusp
+        else season = 'Xmas';
+
+        // 2. Map Weather Condition from Code
+        let condition = "Cloudy";
+        let desc = "Soft, silver introspection.";
+        if (code === 0 || code === 1) { condition = "Clear"; desc = "Sharp clarity and energized light."; }
+        else if (code >= 71 && code <= 77) { condition = "Snow"; desc = "Crystalline silence."; }
+        else if (code >= 51 && code <= 67) { condition = "Rain"; desc = "Reflective surfaces and rhythmic sound."; }
+        else if (code === 45 || code === 48) { condition = "Fog"; desc = "Muffled and atmospheric."; }
+
+        // 3. Lighting & Sound
+        let phase = isWorkday ? getWorkPhase() : "Family Haven";
+        let light = (hour < 8.5 || hour >= 20.5) ? "Low Amber" : (hour < 16 && isWorkday) ? "Bright Warm Focused" : "Warm Ambient Glow";
+        
+        let music = "Lo-Fi Beats";
+        if (season === 'Xmas') music = (hour < 14) ? "Cozy Classics" : "Jazzy Holiday Cocktail";
+        else if (season === 'Summer' && temp > 80) music = "Yacht Rock / Pop";
+        else if (condition === 'Clear' && hour >= 19) music = "Glass Animals - Dreamland";
+        else if (season === 'Fall') music = (condition === 'Clear') ? "Millennial Nostalgia" : "Dark Academia Cello";
+        else if (condition === 'Fog' || condition === 'Rain') music = "Soft Classical";
+
+        let activity = (season === 'Xmas') ? "Baking / Tree focus" : (season === 'Fall') ? "History Research" : (season === 'Spring') ? "Watercolor" : "Reading";
+
+        // Display
+        document.getElementById('loader').style.display = 'none';
+        document.getElementById('result').style.display = 'block';
+        document.getElementById('res-header').innerText = `${season} | ${phase}`;
+        document.getElementById('res-desc').innerText = `${condition} (${Math.round(temp)}°F) - ${desc}`;
+        document.getElementById('res-light').innerText = light;
+        document.getElementById('res-sound').innerText = music;
+        document.getElementById('res-activity').innerText = activity;
+        if (isWorkday && hour >= 16 && hour < 17) document.getElementById('res-shutdown').style.display = 'block';
+    }
+
+    function getWorkPhase() {
+        if (hour < 8.5) return "Morning Ritual";
+        if (hour < 16) return "Workday Focus";
+        if (hour < 18.5) return "Tangible Creation";
+        return "Analog Wind-Down";
+    }
+
+    function updateLocation() {
+        let newLat = prompt("Enter Latitude:", lat);
+        let newLon = prompt("Enter Longitude:", lon);
+        localStorage.setItem('lat', newLat);
+        localStorage.setItem('lon', newLon);
+        location.reload();
+    }
+
+    init();
+</script>
+</body>
+</html>
